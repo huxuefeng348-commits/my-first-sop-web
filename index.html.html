@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PU9 FA智慧会议管理平台 | PU9 FA Smart Meeting Management Platform</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS for Real Excel Import & Template Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter, Noto Sans SC, Noto Sans Thai -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans SC', 'Noto Sans Thai', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Crisp custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 1. CLEAN SINGLE-ROW HEADER ==================== -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      
+      <!-- Left: Official Company Logo + Platform Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="relative shrink-0">
+          <div id="company-logo-slot" class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-sm overflow-hidden">
+            <!-- Exact Geometric Company Logo SVG -->
+            <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="crimsonTailClip">
+                  <circle cx="62" cy="60" r="46" />
+                </clipPath>
+              </defs>
+              <rect width="120" height="120" rx="18" fill="#ffffff"/>
+              <path d="M 88.5 52 A 34 34 0 1 0 49.5 91.5" fill="none" stroke="#2B4C93" stroke-width="17" stroke-linecap="butt"/>
+              <g clip-path="url(#crimsonTailClip)" fill="#9B0A23">
+                <rect x="52" y="59" width="58" height="11.5" />
+                <rect x="52" y="75.5" width="58" height="11.5" />
+                <rect x="52" y="92" width="58" height="11.5" />
+              </g>
+            </svg>
+          </div>
+          <label for="logo-file-input" title="更换公司Logo (仅管理员)" class="admin-only cursor-pointer absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center text-[10px] font-bold shadow hover:bg-amber-300">
+            ✎
+          </label>
+          <input type="file" id="logo-file-input" accept="image/*" class="hidden" onchange="handleLogoChange(event)" />
+        </div>
+
+        <div class="truncate">
+          <h1 id="t-platform-title" class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+            PU9 FA智慧会议管理平台
+          </h1>
+          <p id="t-platform-sub" class="text-xs text-slate-400 truncate hidden sm:block">
+            FA Manufacturing Section 1 · 每日产线晨会与质量目视化看板
+          </p>
+        </div>
+      </div>
+
+      <!-- Right: 3 Clean Controls (Role Switcher, Language Pill, Excel Actions) -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Role Selector -->
+        <select id="role-selector" onchange="switchRole(this.value)" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-[180px] sm:max-w-[235px]">
+          <option value="06091236">Admin: 06091236 Xuefeng Hu (胡雪峰)</option>
+          <option value="T6020764">Admin: T6020764 Jenjira Kumsalao</option>
+          <option value="T6030079">Admin: T6030079 Chonnikan Khueakaew</option>
+          <option value="viewer">仅查看模式 (Viewer - 只读)</option>
+        </select>
+
+        <!-- Language Switcher: 中文 / EN / ไทย -->
+        <div class="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700">
+          <button onclick="setLang('zh')" id="btn-lang-zh" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition">中文</button>
+          <button onclick="setLang('en')" id="btn-lang-en" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">EN</button>
+          <button onclick="setLang('th')" id="btn-lang-th" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">ไทย</button>
+        </div>
+
+        <!-- Admin Excel Actions -->
+        <div class="admin-only hidden md:flex items-center gap-2">
+          <button onclick="downloadExcelTemplate()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+            <span id="t-btn-tpl">下载Excel模板</span>
+          </button>
+          <label for="excel-upload-input" class="cursor-pointer px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
+            <span id="t-btn-upload">上传Excel资料</span>
+          </label>
+          <input type="file" id="excel-upload-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelImport(event)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean Horizontal Navigation Tabs -->
+    <nav class="bg-white border-b border-slate-200 text-slate-600">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
+        <div class="flex items-center gap-6 overflow-x-auto">
+          <button onclick="switchMainTab('board')" id="nav-board" class="py-3 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 whitespace-nowrap transition">
+            <span id="t-tab-board">今日早会看板</span>
+          </button>
+          <button onclick="switchMainTab('analytics')" id="nav-analytics" class="py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition">
+            <span id="t-tab-analytics">周期汇总与薄弱分析</span>
+          </button>
+          <button onclick="switchMainTab('personnel')" id="nav-personnel" class="py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition">
+            <span id="t-tab-personnel">人员权限与Outlook推送</span>
+          </button>
+        </div>
+
+        <!-- Mobile Admin Upload Trigger -->
+        <div class="admin-only flex md:hidden items-center gap-2 py-1.5">
+          <button onclick="downloadExcelTemplate()" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">模板</button>
+          <label for="excel-upload-input" class="cursor-pointer px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-semibold">上传Excel</label>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== 2. MAIN CONTENT CONTAINER ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Read-Only Notice (Only shown in Viewer Mode) -->
+    <div id="readonly-banner" class="hidden bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between">
+      <span id="t-readonly-msg">当前处于【仅查看权限 (Viewer)】，所有数据上传、状态修改与人员管理功能已锁定。</span>
+      <span class="font-semibold">Read-Only</span>
+    </div>
+
+    <!-- ==================== VIEW 1: DAILY MEETING BOARD ==================== -->
+    <section id="view-board" class="space-y-6">
+
+      <!-- Slim Filter & Summary Context Strip -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label for="date-snapshot-select" class="text-xs font-semibold text-slate-500" id="t-lbl-date">日期快照:</label>
+            <select id="date-snapshot-select" onchange="selectSnapshotDate(this.value)" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <!-- Dynamic -->
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="line-filter-select" class="text-xs font-semibold text-slate-500" id="t-lbl-line">产线筛选:</label>
+            <select id="line-filter-select" onchange="renderBoard()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="ALL" id="t-opt-all">全部线别 (FA-L1 ~ FA-L4)</option>
+              <option value="FA-L1">FA-L1</option>
+              <option value="FA-L2">FA-L2</option>
+              <option value="FA-L3">FA-L3</option>
+              <option value="FA-L4">FA-L4</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4 Clean KPI Pills -->
+        <div class="flex flex-wrap items-center gap-3 text-xs" id="top-kpi-pills">
+          <!-- Dynamic -->
+        </div>
+      </div>
+
+      <!-- ROW 1: 2-Column 50/50 Grid (01 Work Orders & 02 OP Attendance) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- 01. 工单结案进度 (Work Order Closure Progress) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900" id="t-m1-title">01. 工单结案进度</h2>
+              <p class="text-xs text-slate-500 mt-0.5" id="t-m1-sub">开立 3~6 天未关标黄 · ≥7 天标红 · 区分线别</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">3~6天</span>
+              <span class="px-2 py-0.5 rounded-md bg-red-600 text-white">≥7天</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <th class="py-2.5 px-4 font-semibold" id="th-wo-line">线别</th>
+                  <th class="py-2.5 px-3 font-semibold" id="th-wo-no">工单号 / 机种</th>
+                  <th class="py-2.5 px-3 font-semibold" id="th-wo-days">开立天数</th>
+                  <th class="py-2.5 px-4 font-semibold text-right" id="th-wo-status">进度状态</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-work-orders" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 02. OP出勤率 (OP Attendance Rate) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900" id="t-m2-title">02. OP出勤率</h2>
+              <p class="text-xs text-slate-500 mt-0.5" id="t-m2-sub">&lt;90% 红色标记 · ≥90% 绿色标记</p>
+            </div>
+            <span class="text-xs font-semibold text-slate-500">Target ≥ 90%</span>
+          </div>
+          <div class="p-5 space-y-4 flex-1 flex flex-col justify-center" id="op-attendance-list">
+            <!-- Dynamic -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 2: 3-Column Equal Grid (03 Leader Attendance, 04 IPQC Audit, 05 Support Audit) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- 03. 组长出勤状况 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100">
+            <h2 class="text-base font-bold text-slate-900" id="t-m3-title">03. 组长出勤状况</h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="t-m3-sub">未出勤、迟到、旷工以组长名字红牌标记</p>
+          </div>
+          <div class="p-4 space-y-2.5 flex-1" id="leader-attendance-list">
+            <!-- Dynamic -->
+          </div>
+        </div>
+
+        <!-- 04. IPQC稽核问题点 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100">
+            <h2 class="text-base font-bold text-slate-900" id="t-m4-title">04. IPQC稽核问题点</h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="t-m4-sub">以线别、组长名称及问题点数量呈现</p>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <th class="py-2.5 px-4 font-semibold">线别 / 组长</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">问题数</th>
+                  <th class="py-2.5 px-4 font-semibold">主要问题</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-ipqc-audit" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 05. Support人员稽核问题点 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-100">
+            <h2 class="text-base font-bold text-slate-900" id="t-m5-title">05. Support人员稽核问题点</h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="t-m5-sub">以线别、组长名称及问题点数量呈现</p>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <th class="py-2.5 px-4 font-semibold">线别 / 组长</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">问题数</th>
+                  <th class="py-2.5 px-4 font-semibold">主要问题</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-support-audit" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 3: 2-Column Equal Grid (06 KAPA TEST & 07 Daily Check List) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- 06. 不良品试投记录表 (KAPA TEST) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900" id="t-m6-title">06. 不良品试投记录表 (KAPA TEST)</h2>
+              <p class="text-xs text-slate-500 mt-0.5" id="t-m6-sub">未执行的组长名字以红色呈现（管理员可点击切换状态）</p>
+            </div>
+            <span id="kapa-badge-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700"></span>
+          </div>
+          <div class="p-5 grid grid-cols-2 gap-3" id="kapa-grid">
+            <!-- Dynamic -->
+          </div>
+        </div>
+
+        <!-- 07. Daily Check List -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900" id="t-m7-title">07. Daily Check List</h2>
+              <p class="text-xs text-slate-500 mt-0.5" id="t-m7-sub">未执行的组长名字以红色呈现（管理员可点击切换状态）</p>
+            </div>
+            <span id="checklist-badge-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700"></span>
+          </div>
+          <div class="p-5 grid grid-cols-2 gap-3" id="checklist-grid">
+            <!-- Dynamic -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ROW 4: Full-Width Card (08 AOCS/COS 外观检验不良记录) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900" id="t-m8-title">08. AOCS/COS外观检验不良记录</h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="t-m8-sub">以日期、机种、不良现象、不良图片记录，支持随时检索历史数据与点击大图检视</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" id="cos-filter-date" onchange="renderCosTable()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input type="text" id="cos-filter-model" oninput="renderCosTable()" placeholder="搜索机种 / Model..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 w-36 sm:w-44" />
+            <button onclick="clearCosFilters()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-600 hover:bg-slate-50">重置</button>
+            <button onclick="openCosAddModal()" class="admin-only px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+              + 新增不良记录/图片
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <th class="py-3 px-5 font-semibold">日期 (Date)</th>
+                <th class="py-3 px-4 font-semibold">线别 (Line)</th>
+                <th class="py-3 px-4 font-semibold">机种 (Model)</th>
+                <th class="py-3 px-4 font-semibold">不良现象 (Defect Phenomenon)</th>
+                <th class="py-3 px-4 font-semibold">不良图片 (点击放大)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-cos-records" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== VIEW 2: PERIODIC ANALYTICS & WEAK-POINT ANALYSIS ==================== -->
+    <section id="view-analytics" class="hidden space-y-6">
+      <!-- Period Switcher Header -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900" id="t-an-title">多周期数据汇总与薄弱指标自动分析</h2>
+          <p class="text-xs text-slate-500 mt-0.5" id="t-an-sub">自动汇总周、月、季度、年度指标趋势，精准识别薄弱产线与待改善项目</p>
+        </div>
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button onclick="changePeriod('weekly')" id="p-btn-weekly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow-sm transition">周汇总</button>
+          <button onclick="changePeriod('monthly')" id="p-btn-monthly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">月汇总</button>
+          <button onclick="changePeriod('quarterly')" id="p-btn-quarterly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">季度汇总</button>
+          <button onclick="changePeriod('yearly')" id="p-btn-yearly" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">年度汇总</button>
+        </div>
+      </div>
+
+      <!-- 2-Column Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-800 mb-4" id="chart1-heading">各产线 OP出勤率 (%) 与工单及时结案率 (%)</h3>
+          <div class="h-72 relative">
+            <canvas id="chartPerfCanvas"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-sm font-bold text-slate-800 mb-4" id="chart2-heading">IPQC 与 Support 稽核问题点周期统计</h3>
+          <div class="h-72 relative">
+            <canvas id="chartAuditCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Automated Weak-Point Diagnosis Panel -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">薄弱指标自动诊断与重点关注建议</h3>
+            <p class="text-xs text-slate-500">根据历史记录自动对比目标阈值，识别连续薄弱环节</p>
+          </div>
+          <span id="period-tag-badge" class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">2026 W50</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="weak-points-grid">
+          <!-- Dynamic -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: PERSONNEL & OUTLOOK PUSH ==================== -->
+    <section id="view-personnel" class="hidden space-y-6">
+      
+      <!-- 3 Designated Administrators Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">系统操作管理员名单 (严格限定3名)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">仅以下3名管理员拥有上传Excel、编辑看板及触发Outlook推送的操作权限；其余人员均为仅查看权限。</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold">3 / 3 管理员已激活</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="admins-card-grid">
+          <!-- Dynamic -->
+        </div>
+      </div>
+
+      <!-- Viewer Recipients Directory & Outlook Push -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">查阅人员与 Outlook 报表推送清单</h3>
+            <p class="text-xs text-slate-500 mt-0.5">可添加人员工号、姓名、职务、部门以及 Outlook 邮箱地址，早会后一键推送报表</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openAddPersonModal()" class="admin-only px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+              + 添加人员信息
+            </button>
+            <button onclick="openOutlookDispatchModal()" class="admin-only px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              推送 Outlook 报表
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <th class="py-3 px-5 font-semibold">工号 (Emp ID)</th>
+                <th class="py-3 px-4 font-semibold">姓名 (Name)</th>
+                <th class="py-3 px-4 font-semibold">职务 (Title)</th>
+                <th class="py-3 px-4 font-semibold">部门 (Dept)</th>
+                <th class="py-3 px-4 font-semibold">Outlook 邮箱地址</th>
+                <th class="py-3 px-4 font-semibold">权限级别</th>
+                <th class="py-3 px-5 font-semibold text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-personnel-list" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal 1: Lightbox for AOCS/COS Defect Image -->
+  <div id="modal-lightbox" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeModal('modal-lightbox')">
+    <div class="bg-white rounded-2xl max-w-xl w-full overflow-hidden shadow-xl" onclick="event.stopPropagation()">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900" id="lb-header">AOCS/COS 外观不良详情</h3>
+        <button onclick="closeModal('modal-lightbox')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="lb-image-box" class="w-full h-64 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center border border-slate-200"></div>
+        <div id="lb-details" class="text-xs sm:text-sm text-slate-700 space-y-1.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Add AOCS/COS Defect Record -->
+  <div id="modal-cos-add" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeModal('modal-cos-add')">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-xl" onclick="event.stopPropagation()">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">新增 AOCS/COS 外观检验不良记录</h3>
+        <button onclick="closeModal('modal-cos-add')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <form onsubmit="saveCosRecord(event)" class="p-5 space-y-3 text-xs sm:text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">日期 *</label>
+            <input type="date" id="inp-cos-date" required value="2026-12-12" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">线别 *</label>
+            <select id="inp-cos-line" class="w-full rounded-xl border border-slate-300 px-3 py-2">
+              <option value="FA-L1">FA-L1</option>
+              <option value="FA-L2">FA-L2</option>
+              <option value="FA-L3">FA-L3</option>
+              <option value="FA-L4">FA-L4</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">机种 (Model) *</label>
+          <input type="text" id="inp-cos-model" required placeholder="例如: SRV-G9-2U" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">不良现象描述 *</label>
+          <input type="text" id="inp-cos-defect" required placeholder="例如: 上盖板局部划伤 > 3mm" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">上传不良照片 (可选)</label>
+          <input type="file" id="inp-cos-img" accept="image/*" class="w-full text-xs text-slate-500" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-cos-add')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-medium">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-500">保存记录</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Add Viewer Personnel -->
+  <div id="modal-person-add" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeModal('modal-person-add')">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-xl" onclick="event.stopPropagation()">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-slate-900">添加查阅人员与 Outlook 邮箱</h3>
+        <button onclick="closeModal('modal-person-add')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+      </div>
+      <form onsubmit="savePersonRecord(event)" class="p-5 space-y-3 text-xs sm:text-sm">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">工号 (Employee ID) *</label>
+          <input type="text" id="inp-p-id" required placeholder="例如: T6031122" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">姓名 (Full Name) *</label>
+          <input type="text" id="inp-p-name" required placeholder="例如: Sompong / 张伟" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">职务 (Title) *</label>
+            <input type="text" id="inp-p-title" required placeholder="例如: Line Leader" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">部门 (Department) *</label>
+            <input type="text" id="inp-p-dept" required value="FA Manufacturing Section 1" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Outlook 邮箱地址 *</label>
+          <input type="email" id="inp-p-email" required placeholder="name@company.com" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-person-add')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-medium">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-500">确认添加</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Outlook Dispatch Preview -->
+  <div id="modal-outlook" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeModal('modal-outlook')">
+    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-xl" onclick="event.stopPropagation()">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="font-bold text-sm">Outlook 报表推送预览 (PU9 FA Daily Summary)</h3>
+        <button onclick="closeModal('modal-outlook')" class="text-slate-300 hover:text-white font-bold text-lg">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div><span class="font-semibold text-slate-600">收件人清单:</span> <span id="outlook-to-list" class="text-blue-700 font-medium"></span></div>
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-slate-600 shrink-0">邮件主题:</span>
+            <input type="text" id="outlook-mail-subject" class="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-slate-800 font-medium" />
+          </div>
+        </div>
+        <div id="outlook-body-preview" class="p-4 rounded-xl border border-slate-200 bg-white space-y-2 text-xs text-slate-700 leading-relaxed"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal('modal-outlook')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-medium">关闭</button>
+          <button onclick="triggerMailto()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold">打开本地 Outlook 发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // ==================== 1. TRILINGUAL DICTIONARY (ZH / EN / TH) ====================
+    let lang = 'zh';
+    let role = '06091236';
+    let period = 'weekly';
+
+    const LANG_DICT = {
+      zh: {
+        title: 'PU9 FA智慧会议管理平台',
+        sub: 'FA Manufacturing Section 1 · 每日产线晨会与质量目视化看板',
+        btnTpl: '下载Excel模板',
+        btnUpload: '上传Excel资料',
+        tabBoard: '今日早会看板',
+        tabAnalytics: '周期汇总与薄弱分析',
+        tabPersonnel: '人员权限与Outlook推送',
+        readonly: '当前处于【仅查看权限 (Viewer)】，所有数据上传、状态修改与人员管理功能已锁定。',
+        lblDate: '日期快照:',
+        lblLine: '产线筛选:',
+        optAll: '全部线别 (FA-L1 ~ FA-L4)',
+        m1Title: '01. 工单结案进度',
+        m1Sub: '开立 3~6 天未关标黄 · ≥7 天标红 · 区分线别',
+        m2Title: '02. OP出勤率',
+        m2Sub: '<90% 红色标记 · ≥90% 绿色标记',
+        m3Title: '03. 组长出勤状况',
+        m3Sub: '未出勤、迟到、旷工以组长名字红牌标记',
+        m4Title: '04. IPQC稽核问题点',
+        m4Sub: '以线别、组长名称及问题点数量呈现',
+        m5Title: '05. Support人员稽核问题点',
+        m5Sub: '以线别、组长名称及问题点数量呈现',
+        m6Title: '06. 不良品试投记录表 (KAPA TEST)',
+        m6Sub: '未执行的组长名字以红色呈现（管理员可点击切换状态）',
+        m7Title: '07. Daily Check List',
+        m7Sub: '未执行的组长名字以红色呈现（管理员可点击切换状态）',
+        m8Title: '08. AOCS/COS外观检验不良记录',
+        m8Sub: '以日期、机种、不良现象、不良图片记录，支持随时检索历史数据与点击大图检视',
+        anTitle: '多周期数据汇总与薄弱指标自动分析',
+        anSub: '自动汇总周、月、季度、年度指标趋势，精准识别薄弱产线与待改善项目',
+        statusOk: '正常 (<3天)',
+        statusWarn: '3~6天预警',
+        statusCrit: '≥7天超期',
+        attPresent: '正常出勤',
+        attLate: '迟到',
+        attAbsent: '未出勤',
+        attAwol: '旷工',
+        done: '已执行',
+        notDone: '未执行'
+      },
+      en: {
+        title: 'PU9 FA Smart Meeting Management Platform',
+        sub: 'FA Manufacturing Section 1 · Daily Line Morning Review & Visual KPI Board',
+        btnTpl: 'Excel Template',
+        btnUpload: 'Upload Excel',
+        tabBoard: 'Daily Meeting Board',
+        tabAnalytics: 'Periodic & Weak-Point Analysis',
+        tabPersonnel: 'Personnel & Outlook Push',
+        readonly: 'View-Only Mode active. Uploading Excel, editing statuses, and managing personnel are restricted to the 3 Admins.',
+        lblDate: 'Snapshot Date:',
+        lblLine: 'Line Filter:',
+        optAll: 'All Lines (FA-L1 ~ FA-L4)',
+        m1Title: '01. Work Order Closure Progress',
+        m1Sub: 'Open 3-6 Days = Yellow · ≥7 Days = Red · Grouped by Line',
+        m2Title: '02. OP Attendance Rate',
+        m2Sub: '<90% Marked Red · ≥90% Marked Green',
+        m3Title: '03. Line Leader Attendance',
+        m3Sub: 'Absent, Late, or AWOL highlighted in Red by Leader Name',
+        m4Title: '04. IPQC Audit Issues',
+        m4Sub: 'Displayed by Line, Leader Name & Issue Count',
+        m5Title: '05. Support Staff Audit Issues',
+        m5Sub: 'Displayed by Line, Leader Name & Issue Count',
+        m6Title: '06. Defect Sample Test Log (KAPA TEST)',
+        m6Sub: 'Unexecuted Leader Names shown in Red (Admins can click to toggle)',
+        m7Title: '07. Daily Check List',
+        m7Sub: 'Unexecuted Leader Names shown in Red (Admins can click to toggle)',
+        m8Title: '08. AOCS/COS Cosmetic Inspection Defect Records',
+        m8Sub: 'Logged by Date, Model, Defect & Photo; filter history or click image to zoom',
+        anTitle: 'Periodic Summary & Automated Weak-Point Analysis',
+        anSub: 'Aggregate Weekly, Monthly, Quarterly & Yearly metrics to pinpoint weak areas',
+        statusOk: 'Normal (<3d)',
+        statusWarn: '3-6d Warning',
+        statusCrit: '≥7d Overdue',
+        attPresent: 'On Duty',
+        attLate: 'Late',
+        attAbsent: 'Absent',
+        attAwol: 'AWOL',
+        done: 'Executed',
+        notDone: 'Not Executed'
+      },
+      th: {
+        title: 'แพลตฟอร์มการจัดการประชุมอัจฉริยะ PU9 FA',
+        sub: 'FA Manufacturing Section 1 · บอร์ดประชุมเช้าประจำวันและติดตามคุณภาพ',
+        btnTpl: 'ดาวน์โหลดเทมเพลต Excel',
+        btnUpload: 'อัปโหลดข้อมูล Excel',
+        tabBoard: 'บอร์ดประชุมประจำวัน',
+        tabAnalytics: 'สรุปรายงวดและวิเคราะห์จุดอ่อน',
+        tabPersonnel: 'สิทธิ์บุคลากรและส่ง Outlook',
+        readonly: 'โหมดดูอย่างเดียว (Viewer) ปิดการแก้ไขและอัปโหลดไฟล์ เฉพาะผู้ดูแลระบบ 3 ท่านเท่านั้นที่แก้ไขได้',
+        lblDate: 'วันที่ข้อมูล:',
+        lblLine: 'เลือกไลน์:',
+        optAll: 'ทุกไลน์การผลิต (FA-L1 ~ FA-L4)',
+        m1Title: '01. ความคืบหน้าการปิดใบสั่งผลิต (WO)',
+        m1Sub: 'ค้าง 3-6 วัน สีเหลือง · ≥7 วัน สีแดง · แยกตามไลน์',
+        m2Title: '02. อัตราการเข้างานของพนักงาน (OP Attendance)',
+        m2Sub: '<90% แจ้งเตือนสีแดง · ≥90% ปกติสีเขียว',
+        m3Title: '03. สถานะการเข้างานของหัวหน้าไลน์',
+        m3Sub: 'ไม่มาทำงาน, มาสาย, ขาดงาน แสดงชื่อเป็นสีแดง',
+        m4Title: '04. ปัญหาการตรวจประเมิน IPQC',
+        m4Sub: 'แสดงตามไลน์การผลิต ชื่อหัวหน้าไลน์ และจำนวนปัญหา',
+        m5Title: '05. ปัญหาการตรวจประเมิน Support',
+        m5Sub: 'แสดงตามไลน์การผลิต ชื่อหัวหน้าไลน์ และจำนวนปัญหา',
+        m6Title: '06. บันทึกการทดสอบงานเสีย (KAPA TEST)',
+        m6Sub: 'หัวหน้าไลน์ที่ยังไม่ดำเนินการแสดงชื่อเป็นสีแดง',
+        m7Title: '07. Daily Check List ประจำวัน',
+        m7Sub: 'หัวหน้าไลน์ที่ยังไม่ดำเนินการแสดงชื่อเป็นสีแดง',
+        m8Title: '08. บันทึกงานเสียด้านรูปลักษณ์ AOCS/COS',
+        m8Sub: 'บันทึกตามวันที่ รุ่นสินค้า อาการเสีย และรูปภาพ สามารถค้นหาย้อนหลังได้',
+        anTitle: 'สรุปข้อมูลรายสัปดาห์/เดือน/ไตรมาส/ปี และวิเคราะห์จุดอ่อน',
+        anSub: 'รวบรวมแนวโน้มตัวชี้วัดอัตโนมัติเพื่อระบุจุดอ่อนที่ต้องแก้ไข',
+        statusOk: 'ปกติ (<3วัน)',
+        statusWarn: 'เตือน 3-6วัน',
+        statusCrit: 'เกิน ≥7วัน',
+        attPresent: 'มาทำงานปกติ',
+        attLate: 'มาสาย',
+        attAbsent: 'ไม่มาทำงาน',
+        attAwol: 'ขาดงาน',
+        done: 'ดำเนินการแล้ว',
+        notDone: 'ยังไม่ดำเนินการ'
+      }
+    };
+
+    // ==================== 2. INITIAL STATE & STORAGE ====================
+    const INITIAL_DATA = {
+      customLogo: null,
+      activeDate: '2026-12-12',
+      admins: [
+        { empId: '06091236', name: 'Xuefeng Hu (胡雪峰)', title: 'Associate Manager', dept: 'FA Manufacturing Section 1', email: 'Xuefeng.Hu@quantacn.com' },
+        { empId: 'T6020764', name: 'Jenjira Kumsalao(เจนจิรา คำสาเลา)', title: 'Assistant Administrator', dept: 'FA Manufacturing Section 1', email: 'Jenjira.Kumsalao@quantaqmb.com' },
+        { empId: 'T6030079', name: 'Chonnikan Khueakaew(ชนนิกานต์ เครือแก้ว)', title: 'Assistant Administrator', dept: 'FA Manufacturing Section 1', email: 'Chonnikan.Khueakaew@quantaqmb.com' }
+      ],
+      viewers: [],
+      workOrders: [
+        { line: 'FA-L1', wo: 'WO-261201', model: 'SRV-G9-2U', openDays: 8, note: '等待BIOS治具固件升级' },
+        { line: 'FA-L2', wo: 'WO-261204', model: 'SW-400G-TOR', openDays: 4, note: '光模块IQC复判中' },
+        { line: 'FA-L3', wo: 'WO-261206', model: 'GPU-H200-NODE', openDays: 2, note: '正常老化测试中' },
+        { line: 'FA-L4', wo: 'WO-261129', model: 'SRV-G9-2U', openDays: 9, note: '客户ECN物料未齐套' }
+      ],
+      lines: [
+        { line: 'FA-L1', leader: 'Sompong (张伟)', reqOp: 42, actOp: 40, attStatus: 'present', ipqcCount: 2, ipqcNote: '扭力起子标签过期(2)', suppCount: 1, suppNote: '物料盒标识脱落(1)', kapaDone: true, checkDone: true },
+        { line: 'FA-L2', leader: 'Nattapong (李强)', reqOp: 40, actOp: 34, attStatus: 'late', ipqcCount: 5, ipqcNote: '漏贴安规警告标(3), SOP未更新(2)', suppCount: 3, suppNote: '栈板超限高(3)', kapaDone: false, checkDone: true },
+        { line: 'FA-L3', leader: 'Kanya (王敏)', reqOp: 38, actOp: 37, attStatus: 'present', ipqcCount: 1, ipqcNote: '作业指导书局部反光(1)', suppCount: 0, suppNote: '无异常', kapaDone: true, checkDone: true },
+        { line: 'FA-L4', leader: 'Wichai (陈杰)', reqOp: 45, actOp: 38, attStatus: 'absent', ipqcCount: 6, ipqcNote: '散热膏超量(4), 漏扫SN(2)', suppCount: 4, suppNote: '地面5S线破损(4)', kapaDone: false, checkDone: false }
+      ],
+      cosRecords: [
+        { id: 'COS-01', date: '2026-12-12', line: 'FA-L2', model: 'SW-400G-TOR', defect: '前面板拉丝铝件划伤 (>3mm)', svgType: 'scratch', imgData: null },
+        { id: 'COS-02', date: '2026-12-12', line: 'FA-L4', model: 'SRV-G9-2U', defect: '上盖板烤漆颗粒与凹坑', svgType: 'dent', imgData: null },
+        { id: 'COS-03', date: '2026-12-11', line: 'FA-L1', model: 'GPU-H200-NODE', defect: 'S/N条码标签起翘偏移', svgType: 'label', imgData: null }
+      ],
+      snapshots: {}
+    };
+
+    INITIAL_DATA.snapshots['2026-12-12'] = {
+      workOrders: JSON.parse(JSON.stringify(INITIAL_DATA.workOrders)),
+      lines: JSON.parse(JSON.stringify(INITIAL_DATA.lines))
+    };
+
+    const ADMIN_EMAIL_MAP = {
+      '06091236': 'Xuefeng.Hu@quantacn.com',
+      'T6020764': 'Jenjira.Kumsalao@quantaqmb.com',
+      'T6030079': 'Chonnikan.Khueakaew@quantaqmb.com'
+    };
+
+    let state = JSON.parse(localStorage.getItem('pu9_fa_clean_v1')) || JSON.parse(JSON.stringify(INITIAL_DATA));
+    if (Array.isArray(state.admins)) {
+      state.admins = state.admins.map(a =>
+        ADMIN_EMAIL_MAP[a.empId] ? { ...a, email: ADMIN_EMAIL_MAP[a.empId] } : a
+      );
+    }
+
+    function persist() {
+      localStorage.setItem('pu9_fa_clean_v1', JSON.stringify(state));
+    }
+
+    // ==================== 3. COMPANY LOGO RENDER & UPLOAD ====================
+    const DEFAULT_LOGO_SVG = `
+      <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+        <defs><clipPath id="crimsonTailClip"><circle cx="62" cy="60" r="46" /></clipPath></defs>
+        <rect width="120" height="120" rx="18" fill="#ffffff"/>
+        <path d="M 88.5 52 A 34 34 0 1 0 49.5 91.5" fill="none" stroke="#2B4C93" stroke-width="17" stroke-linecap="butt"/>
+        <g clip-path="url(#crimsonTailClip)" fill="#9B0A23">
+          <rect x="52" y="59" width="58" height="11.5" />
+          <rect x="52" y="75.5" width="58" height="11.5" />
+          <rect x="52" y="92" width="58" height="11.5" />
+        </g>
+      </svg>
+    `;
+
+    function renderLogo() {
+      const slot = document.getElementById('company-logo-slot');
+      slot.innerHTML = state.customLogo
+        ? `<img src="${state.customLogo}" alt="Company Logo" class="w-full h-full object-contain"/>`
+        : DEFAULT_LOGO_SVG;
+    }
+
+    function handleLogoChange(e) {
+      if (role === 'viewer') return;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        state.customLogo = ev.target.result;
+        persist();
+        renderLogo();
+        toast('公司 Logo 已更新');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ==================== 4. DEFECT SVG THUMBNAIL HELPER ====================
+    function makeDefectSvg(type, model) {
+      const shapes = {
+        scratch: `<rect x="35" y="30" width="210" height="90" rx="6" fill="#475569"/><path d="M80 55 L180 95" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/><circle cx="130" cy="75" r="24" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4,3"/>`,
+        dent: `<rect x="35" y="30" width="210" height="90" rx="6" fill="#334155"/><circle cx="140" cy="75" r="14" fill="#ef4444" fill-opacity="0.5" stroke="#ef4444" stroke-width="2"/><circle cx="140" cy="75" r="28" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4,3"/>`,
+        label: `<rect x="45" y="35" width="190" height="80" rx="6" fill="#475569"/><path d="M85 52 L185 52 L196 68 L185 95 L85 95 Z" fill="#f8fafc" stroke="#ef4444" stroke-width="2"/>`
+      };
+      return `
+        <svg viewBox="0 0 280 150" class="w-full h-full object-cover">
+          <rect width="280" height="150" fill="#1e293b"/>
+          ${shapes[type] || shapes.scratch}
+          <text x="140" y="138" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="monospace" font-weight="bold">${model}</text>
+        </svg>
+      `;
+    }
+
+    // ==================== 5. ROLE, LANGUAGE & TAB SWITCHERS ====================
+    function switchRole(newRole) {
+      role = newRole;
+      const isAdmin = role !== 'viewer';
+      document.querySelectorAll('.admin-only').forEach(el => {
+        if (isAdmin) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+      const roBanner = document.getElementById('readonly-banner');
+      if (isAdmin) roBanner.classList.add('hidden');
+      else roBanner.classList.remove('hidden');
+
+      renderPersonnel();
+      toast(isAdmin ? `已切换至管理员 (${role})` : '已切换至仅查看权限 (Viewer)');
+    }
+
+    function setLang(l) {
+      lang = l;
+      ['zh', 'en', 'th'].forEach(code => {
+        const btn = document.getElementById(`btn-lang-${code}`);
+        btn.className = code === l
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white transition'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+      });
+      const d = LANG_DICT[l];
+      const map = {
+        't-platform-title': d.title,
+        't-platform-sub': d.sub,
+        't-btn-tpl': d.btnTpl,
+        't-btn-upload': d.btnUpload,
+        't-tab-board': d.tabBoard,
+        't-tab-analytics': d.tabAnalytics,
+        't-tab-personnel': d.tabPersonnel,
+        't-readonly-msg': d.readonly,
+        't-lbl-date': d.lblDate,
+        't-lbl-line': d.lblLine,
+        't-opt-all': d.optAll,
+        't-m1-title': d.m1Title,
+        't-m1-sub': d.m1Sub,
+        't-m2-title': d.m2Title,
+        't-m2-sub': d.m2Sub,
+        't-m3-title': d.m3Title,
+        't-m3-sub': d.m3Sub,
+        't-m4-title': d.m4Title,
+        't-m4-sub': d.m4Sub,
+        't-m5-title': d.m5Title,
+        't-m5-sub': d.m5Sub,
+        't-m6-title': d.m6Title,
+        't-m6-sub': d.m6Sub,
+        't-m7-title': d.m7Title,
+        't-m7-sub': d.m7Sub,
+        't-m8-title': d.m8Title,
+        't-m8-sub': d.m8Sub,
+        't-an-title': d.anTitle,
+        't-an-sub': d.anSub
+      };
+      for (const [id, val] of Object.entries(map)) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      }
+      renderBoard();
+    }
+
+    function switchMainTab(tab) {
+      ['board', 'analytics', 'personnel'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          nav.className = 'py-3 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 whitespace-nowrap transition';
+        } else {
+          view.classList.add('hidden');
+          nav.className = 'py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition';
+        }
+      });
+      if (tab === 'analytics') renderAnalytics();
+      if (tab === 'personnel') renderPersonnel();
+    }
+
+    // ==================== 6. RENDER DAILY MEETING BOARD ====================
+    function renderSnapshots() {
+      const sel = document.getElementById('date-snapshot-select');
+      const dates = Object.keys(state.snapshots).sort().reverse();
+      sel.innerHTML = dates.map(d => `<option value="${d}" ${d === state.activeDate ? 'selected' : ''}>${d}</option>`).join('');
+    }
+
+    function selectSnapshotDate(d) {
+      if (!state.snapshots[d]) return;
+      state.activeDate = d;
+      state.workOrders = JSON.parse(JSON.stringify(state.snapshots[d].workOrders));
+      state.lines = JSON.parse(JSON.stringify(state.snapshots[d].lines));
+      renderBoard();
+      toast(`已切换至 ${d} 数据快照`);
+    }
+
+    function renderBoard() {
+      const d = LANG_DICT[lang];
+      const lineFilter = document.getElementById('line-filter-select').value;
+      const wos = lineFilter === 'ALL' ? state.workOrders : state.workOrders.filter(w => w.line === lineFilter);
+      const lines = lineFilter === 'ALL' ? state.lines : state.lines.filter(l => l.line === lineFilter);
+
+      // Top KPI Pills
+      const overdueWo = state.workOrders.filter(w => w.openDays >= 3).length;
+      const avgOp = (state.lines.reduce((s, l) => s + (l.actOp / l.reqOp) * 100, 0) / state.lines.length).toFixed(1);
+      const totalAudits = state.lines.reduce((s, l) => s + l.ipqcCount + l.suppCount, 0);
+      const pendingExec = state.lines.filter(l => !l.kapaDone || !l.checkDone).length;
+
+      document.getElementById('top-kpi-pills').innerHTML = `
+        <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">预警/超期工单: <strong class="${overdueWo > 0 ? 'text-red-600' : 'text-emerald-600'}">${overdueWo} 笔</strong></span>
+        <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">OP平均出勤: <strong class="${avgOp < 90 ? 'text-red-600' : 'text-emerald-600'}">${avgOp}%</strong></span>
+        <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">稽核总问题点: <strong class="text-amber-700">${totalAudits} 项</strong></span>
+        <span class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">KAPA/点检未完成线别: <strong class="${pendingExec > 0 ? 'text-red-600' : 'text-emerald-600'}">${pendingExec} 线</strong></span>
+      `;
+
+      // 01. Work Orders Table
+      document.getElementById('tbody-work-orders').innerHTML = wos.map(w => {
+        let badge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${d.statusOk}</span>`;
+        let rowCls = '';
+        if (w.openDays >= 7) {
+          badge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-600 text-white">${d.statusCrit}</span>`;
+          rowCls = 'bg-red-50/50';
+        } else if (w.openDays >= 3) {
+          badge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">${d.statusWarn}</span>`;
+          rowCls = 'bg-amber-50/40';
+        }
+        return `
+          <tr class="${rowCls} hover:bg-slate-50 transition">
+            <td class="py-3 px-4 font-bold text-slate-800">${w.line}</td>
+            <td class="py-3 px-3">
+              <div class="font-semibold text-slate-800">${w.wo}</div>
+              <div class="text-xs text-slate-500">${w.model} · ${w.note}</div>
+            </td>
+            <td class="py-3 px-3 font-bold ${w.openDays >= 7 ? 'text-red-600' : w.openDays >= 3 ? 'text-amber-600' : 'text-slate-700'}">${w.openDays} 天</td>
+            <td class="py-3 px-4 text-right">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // 02. OP Attendance List
+      document.getElementById('op-attendance-list').innerHTML = lines.map(l => {
+        const pct = ((l.actOp / l.reqOp) * 100).toFixed(1);
+        const isRed = parseFloat(pct) < 90;
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs sm:text-sm">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-800">${l.line}</span>
+                <span class="text-xs text-slate-500">(${l.actOp} / ${l.reqOp} 人)</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-md text-xs font-bold ${isRed ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}">
+                ${pct}%
+              </span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full ${isRed ? 'bg-red-600' : 'bg-emerald-500'}" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 03. Leader Attendance List
+      const attMap = { present: d.attPresent, late: d.attLate, absent: d.attAbsent, awol: d.attAwol };
+      document.getElementById('leader-attendance-list').innerHTML = lines.map(l => {
+        const isBad = l.attStatus !== 'present';
+        return `
+          <div class="p-3 rounded-xl border flex items-center justify-between ${isBad ? 'bg-red-600 text-white border-red-700' : 'bg-slate-50 text-slate-800 border-slate-200'}">
+            <div>
+              <div class="text-[11px] font-medium ${isBad ? 'text-red-100' : 'text-slate-500'}">${l.line}</div>
+              <div class="font-bold text-sm">${l.leader}</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isBad ? 'bg-white text-red-700' : 'bg-emerald-100 text-emerald-800'}">
+              ${attMap[l.attStatus]}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      // 04. IPQC Audit Table
+      document.getElementById('tbody-ipqc-audit').innerHTML = lines.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-800">${l.line}</div>
+            <div class="text-xs text-slate-500">${l.leader}</div>
+          </td>
+          <td class="py-3 px-3 text-center">
+            <span class="inline-block min-w-[2rem] px-2 py-0.5 rounded-full text-xs font-bold ${l.ipqcCount >= 4 ? 'bg-red-100 text-red-700' : l.ipqcCount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+              ${l.ipqcCount}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-xs text-slate-600">${l.ipqcNote}</td>
+        </tr>
+      `).join('');
+
+      // 05. Support Audit Table
+      document.getElementById('tbody-support-audit').innerHTML = lines.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-800">${l.line}</div>
+            <div class="text-xs text-slate-500">${l.leader}</div>
+          </td>
+          <td class="py-3 px-3 text-center">
+            <span class="inline-block min-w-[2rem] px-2 py-0.5 rounded-full text-xs font-bold ${l.suppCount >= 3 ? 'bg-red-100 text-red-700' : l.suppCount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+              ${l.suppCount}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-xs text-slate-600">${l.suppNote}</td>
+        </tr>
+      `).join('');
+
+      // 06. KAPA TEST Grid
+      const kapaDoneCnt = lines.filter(l => l.kapaDone).length;
+      document.getElementById('kapa-badge-count').textContent = `${kapaDoneCnt} / ${lines.length} ${d.done}`;
+      document.getElementById('kapa-grid').innerHTML = lines.map(l => `
+        <div onclick="toggleStatus('${l.line}', 'kapaDone')" class="cursor-pointer p-3.5 rounded-xl border transition ${l.kapaDone ? 'bg-slate-50 border-slate-200 hover:bg-slate-100' : 'bg-red-600 border-red-700 text-white shadow-sm'}">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-semibold ${l.kapaDone ? 'text-slate-500' : 'text-red-100'}">${l.line}</span>
+            <span class="px-2 py-0.5 rounded text-[11px] font-bold ${l.kapaDone ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-red-700'}">
+              ${l.kapaDone ? d.done : d.notDone}
+            </span>
+          </div>
+          <div class="font-bold text-sm ${l.kapaDone ? 'text-slate-800' : 'text-white'}">${l.leader}</div>
+        </div>
+      `).join('');
+
+      // 07. Daily Check List Grid
+      const checkDoneCnt = lines.filter(l => l.checkDone).length;
+      document.getElementById('checklist-badge-count').textContent = `${checkDoneCnt} / ${lines.length} ${d.done}`;
+      document.getElementById('checklist-grid').innerHTML = lines.map(l => `
+        <div onclick="toggleStatus('${l.line}', 'checkDone')" class="cursor-pointer p-3.5 rounded-xl border transition ${l.checkDone ? 'bg-slate-50 border-slate-200 hover:bg-slate-100' : 'bg-red-600 border-red-700 text-white shadow-sm'}">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-semibold ${l.checkDone ? 'text-slate-500' : 'text-red-100'}">${l.line}</span>
+            <span class="px-2 py-0.5 rounded text-[11px] font-bold ${l.checkDone ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-red-700'}">
+              ${l.checkDone ? d.done : d.notDone}
+            </span>
+          </div>
+          <div class="font-bold text-sm ${l.checkDone ? 'text-slate-800' : 'text-white'}">${l.leader}</div>
+        </div>
+      `).join('');
+
+      // 08. AOCS/COS Table
+      renderCosTable();
+    }
+
+    function toggleStatus(lineCode, key) {
+      if (role === 'viewer') {
+        toast('仅查看模式不可修改执行状态');
+        return;
+      }
+      const item = state.lines.find(l => l.line === lineCode);
+      if (item) {
+        item[key] = !item[key];
+        persist();
+        renderBoard();
+        toast(`已更新 ${lineCode} 状态`);
+      }
+    }
+
+    // ==================== 7. AOCS/COS DEFECT RECORDS ====================
+    function renderCosTable() {
+      const dateFilter = document.getElementById('cos-filter-date').value;
+      const modelFilter = document.getElementById('cos-filter-model').value.trim().toLowerCase();
+      const lineFilter = document.getElementById('line-filter-select').value;
+
+      let rows = state.cosRecords;
+      if (dateFilter) rows = rows.filter(r => r.date === dateFilter);
+      if (modelFilter) rows = rows.filter(r => r.model.toLowerCase().includes(modelFilter));
+      if (lineFilter !== 'ALL') rows = rows.filter(r => r.line === lineFilter);
+
+      const tbody = document.getElementById('tbody-cos-records');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 text-xs">暂无匹配的 AOCS/COS 外观检验不良记录</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-5 font-mono text-xs text-slate-600">${r.date}</td>
+          <td class="py-3 px-4 font-bold text-slate-800">${r.line}</td>
+          <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-800 font-semibold text-xs">${r.model}</span></td>
+          <td class="py-3 px-4 text-slate-700 font-medium">${r.defect}</td>
+          <td class="py-3 px-4">
+            <div onclick="openLightbox('${r.id}')" class="w-24 h-14 rounded-lg overflow-hidden border border-slate-200 cursor-pointer hover:ring-2 hover:ring-blue-500 transition">
+              ${r.imgData ? `<img src="${r.imgData}" class="w-full h-full object-cover"/>` : makeDefectSvg(r.svgType, r.model)}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function clearCosFilters() {
+      document.getElementById('cos-filter-date').value = '';
+      document.getElementById('cos-filter-model').value = '';
+      renderCosTable();
+    }
+
+    function openLightbox(id) {
+      const r = state.cosRecords.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('lb-header').textContent = `${r.model} · ${r.date} (${r.line})`;
+      document.getElementById('lb-image-box').innerHTML = r.imgData
+        ? `<img src="${r.imgData}" class="w-full h-full object-contain"/>`
+        : makeDefectSvg(r.svgType, r.model);
+      document.getElementById('lb-details').innerHTML = `
+        <div><strong>日期:</strong> ${r.date} &nbsp;|&nbsp; <strong>线别:</strong> ${r.line} &nbsp;|&nbsp; <strong>机种:</strong> ${r.model}</div>
+        <div><strong>不良现象:</strong> ${r.defect}</div>
+      `;
+      openModal('modal-lightbox');
+    }
+
+    function openCosAddModal() {
+      if (role === 'viewer') return;
+      openModal('modal-cos-add');
+    }
+
+    function saveCosRecord(e) {
+      e.preventDefault();
+      const fileInp = document.getElementById('inp-cos-img');
+      const finish = (imgData) => {
+        state.cosRecords.unshift({
+          id: `COS-${Date.now().toString().slice(-4)}`,
+          date: document.getElementById('inp-cos-date').value,
+          line: document.getElementById('inp-cos-line').value,
+          model: document.getElementById('inp-cos-model').value.trim(),
+          defect: document.getElementById('inp-cos-defect').value.trim(),
+          svgType: 'scratch',
+          imgData: imgData || null
+        });
+        persist();
+        renderCosTable();
+        closeModal('modal-cos-add');
+        e.target.reset();
+        toast('AOCS/COS 外观不良记录已保存');
+      };
+
+      if (fileInp.files && fileInp.files[0]) {
+        const reader = new FileReader();
+        reader.onload = ev => finish(ev.target.result);
+        reader.readAsDataURL(fileInp.files[0]);
+      } else {
+        finish(null);
+      }
+    }
+
+    // ==================== 8. PERIODIC ANALYTICS & WEAK-POINT DIAGNOSIS ====================
+    let perfChart = null;
+    let auditChart = null;
+
+    const PERIOD_MOCK = {
+      weekly: {
+        tag: '2026 Week 50 (周汇总)',
+        op: [95.2, 85.0, 97.4, 84.4],
+        wo: [88, 92, 98, 82],
+        ipqc: [10, 24, 5, 29],
+        supp: [6, 15, 2, 18],
+        weak: [
+          { title: 'FA-L4 综合表现薄弱 (Wichai)', desc: 'OP出勤 84.4% (<90%)，IPQC/Support 稽核问题累计 47 项，KAPA与点检均存在漏执行。' },
+          { title: 'FA-L2 OP出勤与SOP执行偏弱', desc: 'OP出勤率 85.0% 低于红线，本周漏贴安规标及SOP版本未更新共 5 项。' },
+          { title: '超期 ≥7天未关闭工单滞留', desc: 'FA-L1 (8天) 与 FA-L4 (9天) 仍未结案，需物控与工程部今日确认物料与治具节点。' }
+        ]
+      },
+      monthly: {
+        tag: '2026年12月 (月汇总)',
+        op: [94.8, 88.2, 96.9, 86.5],
+        wo: [91, 90, 97, 85],
+        ipqc: [38, 76, 19, 92],
+        supp: [22, 49, 12, 60],
+        weak: [
+          { title: 'FA-L4 月度稽核问题高发 (152项)', desc: '散热膏定量与扫码漏扫占月度不良 60%，建议增加治具防呆。' },
+          { title: 'FA-L2 & FA-L4 月均OP出勤低于90%', desc: 'L2 月均 88.2%、L4 月均 86.5%，需联合 HR 优化班次人员补给。' },
+          { title: 'SW-400G-TOR 外观拉丝件划伤', desc: '本月 AOCS/COS 检出划伤占比最高，建议周转箱增加 EVA 泡棉隔板。' }
+        ]
+      },
+      quarterly: {
+        tag: '2026 Q4 (季度汇总)',
+        op: [95.0, 90.1, 97.1, 88.4],
+        wo: [93, 91, 98, 87],
+        ipqc: [110, 195, 62, 240],
+        supp: [70, 125, 38, 155],
+        weak: [
+          { title: 'FA-L4 季度持续处于警戒区间', desc: '连续两月 OP 出勤与稽核指标排名末位，建议安排制程主管驻线辅导。' },
+          { title: 'NPI 切换期工单结案周期拉长', desc: '新机种导入初期平均结案 4.6 天，需建立试产工单快速清尾机制。' },
+          { title: 'KAPA TEST 周一早班漏测率偏高', desc: '季度累计漏测 8 次，建议将 KAPA 试投纳入开线前互锁条件。' }
+        ]
+      },
+      yearly: {
+        tag: '2026 FY (年度汇总)',
+        op: [95.4, 91.8, 97.3, 90.2],
+        wo: [94, 93, 98, 90],
+        ipqc: [390, 610, 220, 780],
+        supp: [240, 390, 150, 520],
+        weak: [
+          { title: '旺季订单峰值期人力出勤波动', desc: 'Q3/Q4 旺季部分产线出勤率跌破 90%，需扩充多能工技能矩阵储备。' },
+          { title: '外观划伤与标签起翘占 COS 异常 65%', desc: '建议明年评估引入 AOI 视觉外观辅助检测。' },
+          { title: '早会目视化推行后超期工单下降 42%', desc: '红黄牌预警机制有效缩短了跨部门异常响应时间。' }
+        ]
+      }
+    };
+
+    function changePeriod(p) {
+      period = p;
+      ['weekly', 'monthly', 'quarterly', 'yearly'].forEach(k => {
+        const btn = document.getElementById(`p-btn-${k}`);
+        btn.className = k === p
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white shadow-sm transition'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+      renderAnalytics();
+    }
+
+    function renderAnalytics() {
+      const ds = PERIOD_MOCK[period];
+      document.getElementById('period-tag-badge').textContent = ds.tag;
+      const labels = ['FA-L1', 'FA-L2', 'FA-L3', 'FA-L4'];
+
+      const c1 = document.getElementById('chartPerfCanvas').getContext('2d');
+      if (perfChart) perfChart.destroy();
+      perfChart = new Chart(c1, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'OP出勤率 (%)', data: ds.op, backgroundColor: ds.op.map(v => v < 90 ? '#ef4444' : '#10b981'), borderRadius: 6 },
+            { label: '工单及时结案率 (%)', data: ds.wo, backgroundColor: '#3b82f6', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 60, max: 100 } } }
+      });
+
+      const c2 = document.getElementById('chartAuditCanvas').getContext('2d');
+      if (auditChart) auditChart.destroy();
+      auditChart = new Chart(c2, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'IPQC 稽核问题数', data: ds.ipqc, backgroundColor: '#f59e0b', borderRadius: 6 },
+            { label: 'Support 稽核问题数', data: ds.supp, backgroundColor: '#6366f1', borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      document.getElementById('weak-points-grid').innerHTML = ds.weak.map((w, i) => `
+        <div class="p-4 rounded-xl bg-rose-50/60 border border-rose-200 space-y-1.5">
+          <div class="text-xs font-bold text-rose-700">关注点 #${i + 1} · ${w.title}</div>
+          <p class="text-xs text-slate-700 leading-relaxed">${w.desc}</p>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 9. EXCEL TEMPLATE EXPORT & UPLOAD IMPORT ====================
+    function downloadExcelTemplate() {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', WorkOrder: 'WO-261201', Model: 'SRV-G9-2U', OpenDays: 8, Note: '等待BIOS治具升级' },
+        { Line: 'FA-L2', WorkOrder: 'WO-261204', Model: 'SW-400G-TOR', OpenDays: 4, Note: '光模块IQC复判' }
+      ]), '01_WorkOrders');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', Leader: 'Sompong (张伟)', RequiredOP: 42, ActualOP: 40 },
+        { Line: 'FA-L2', Leader: 'Nattapong (李强)', RequiredOP: 40, ActualOP: 34 }
+      ]), '02_OP_Attendance');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', Leader: 'Sompong (张伟)', Status: 'present' },
+        { Line: 'FA-L2', Leader: 'Nattapong (李强)', Status: 'late' }
+      ]), '03_Leader_Attendance');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', Leader: 'Sompong (张伟)', IPQC_Issues: 2, Note: '扭力起子标签过期(2)' },
+        { Line: 'FA-L2', Leader: 'Nattapong (李强)', IPQC_Issues: 5, Note: '漏贴安规警告标(3)' }
+      ]), '04_IPQC_Audit');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', Leader: 'Sompong (张伟)', Support_Issues: 1, Note: '物料盒标识脱落(1)' },
+        { Line: 'FA-L2', Leader: 'Nattapong (李强)', Support_Issues: 3, Note: '栈板超限高(3)' }
+      ]), '05_Support_Audit');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', Leader: 'Sompong (张伟)', Executed: 'YES' },
+        { Line: 'FA-L2', Leader: 'Nattapong (李强)', Executed: 'NO' }
+      ]), '06_KAPA_Test');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Line: 'FA-L1', Leader: 'Sompong (张伟)', Executed: 'YES' },
+        { Line: 'FA-L2', Leader: 'Nattapong (李强)', Executed: 'YES' }
+      ]), '07_Daily_Checklist');
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
+        { Date: '2026-12-12', Line: 'FA-L2', Model: 'SW-400G-TOR', Defect: '前面板拉丝铝件划伤' }
+      ]), '08_AOCS_COS_Defects');
+
+      XLSX.writeFile(wb, 'PU9_FA_Meeting_Template.xlsx');
+      toast('标准 8 表 Excel 模板已下载');
+    }
+
+    function handleExcelImport(e) {
+      if (role === 'viewer') return;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          if (wb.Sheets['01_WorkOrders']) {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets['01_WorkOrders']);
+            if (rows.length) {
+              state.workOrders = rows.map(r => ({
+                line: r.Line || 'FA-L1',
+                wo: r.WorkOrder || 'WO-NEW',
+                model: r.Model || 'SRV-G9-2U',
+                openDays: Number(r.OpenDays) || 1,
+                note: r.Note || ''
+              }));
+            }
+          }
+          const applySheet = (sheetName, fn) => {
+            if (!wb.Sheets[sheetName]) return;
+            XLSX.utils.sheet_to_json(wb.Sheets[sheetName]).forEach(r => {
+              const t = state.lines.find(l => l.line === r.Line);
+              if (t) fn(t, r);
+            });
+          };
+          applySheet('02_OP_Attendance', (t, r) => {
+            if (r.Leader) t.leader = r.Leader;
+            if (r.RequiredOP) t.reqOp = Number(r.RequiredOP);
+            if (r.ActualOP !== undefined) t.actOp = Number(r.ActualOP);
+          });
+          applySheet('03_Leader_Attendance', (t, r) => { if (r.Status) t.attStatus = String(r.Status).toLowerCase(); });
+          applySheet('04_IPQC_Audit', (t, r) => { if (r.IPQC_Issues !== undefined) t.ipqcCount = Number(r.IPQC_Issues); if (r.Note) t.ipqcNote = r.Note; });
+          applySheet('05_Support_Audit', (t, r) => { if (r.Support_Issues !== undefined) t.suppCount = Number(r.Support_Issues); if (r.Note) t.suppNote = r.Note; });
+          applySheet('06_KAPA_Test', (t, r) => { if (r.Executed !== undefined) t.kapaDone = String(r.Executed).toUpperCase() === 'YES'; });
+          applySheet('07_Daily_Checklist', (t, r) => { if (r.Executed !== undefined) t.checkDone = String(r.Executed).toUpperCase() === 'YES'; });
+
+          if (wb.Sheets['08_AOCS_COS_Defects']) {
+            XLSX.utils.sheet_to_json(wb.Sheets['08_AOCS_COS_Defects']).forEach((r, idx) => {
+              state.cosRecords.unshift({
+                id: `COS-EX-${idx}`,
+                date: r.Date || state.activeDate,
+                line: r.Line || 'FA-L1',
+                model: r.Model || 'SRV-G9-2U',
+                defect: r.Defect || '外观不良',
+                svgType: 'scratch',
+                imgData: null
+              });
+            });
+          }
+
+          const today = new Date().toISOString().slice(0, 10);
+          state.activeDate = today;
+          state.snapshots[today] = {
+            workOrders: JSON.parse(JSON.stringify(state.workOrders)),
+            lines: JSON.parse(JSON.stringify(state.lines))
+          };
+          persist();
+          renderSnapshots();
+          renderBoard();
+          toast(`成功导入 [${file.name}] 并已归档至 ${today}`);
+        } catch (err) {
+          toast('Excel 解析失败，请检查工作表名称是否符合模板格式');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ==================== 10. PERSONNEL & OUTLOOK DISPATCH ====================
+    function renderPersonnel() {
+      const isAdmin = role !== 'viewer';
+      document.getElementById('admins-card-grid').innerHTML = state.admins.map((a, idx) => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">管理员 ${idx + 1}</span>
+            <span class="text-xs font-mono text-slate-500">${a.empId}</span>
+          </div>
+          <div class="font-bold text-slate-900 text-sm">${a.name}</div>
+          <div class="text-xs text-slate-600">${a.title} · ${a.dept}</div>
+          <div class="text-xs text-blue-700 font-medium pt-1">${a.email}</div>
+        </div>
+      `).join('');
+
+      const rows = [
+        ...state.admins.map(a => ({ ...a, isAdmin: true })),
+        ...state.viewers.map(v => ({ ...v, isAdmin: false }))
+      ];
+
+      document.getElementById('tbody-personnel-list').innerHTML = rows.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-5 font-mono text-xs font-semibold text-slate-700">${p.empId}</td>
+          <td class="py-3 px-4 font-bold text-slate-800">${p.name}</td>
+          <td class="py-3 px-4 text-slate-600">${p.title}</td>
+          <td class="py-3 px-4 text-slate-600">${p.dept}</td>
+          <td class="py-3 px-4 text-blue-600 font-medium">${p.email}</td>
+          <td class="py-3 px-4">
+            ${p.isAdmin
+              ? `<span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-bold">管理员 (可操作)</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">仅查看权限</span>`}
+          </td>
+          <td class="py-3 px-5 text-right">
+            ${!p.isAdmin && isAdmin
+              ? `<button onclick="deleteViewer('${p.empId}')" class="text-rose-600 hover:underline text-xs font-semibold">移除</button>`
+              : `<span class="text-xs text-slate-400">固定</span>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAddPersonModal() {
+      if (role === 'viewer') return;
+      openModal('modal-person-add');
+    }
+
+    function savePersonRecord(e) {
+      e.preventDefault();
+      state.viewers.push({
+        empId: document.getElementById('inp-p-id').value.trim(),
+        name: document.getElementById('inp-p-name').value.trim(),
+        title: document.getElementById('inp-p-title').value.trim(),
+        dept: document.getElementById('inp-p-dept').value.trim(),
+        email: document.getElementById('inp-p-email').value.trim()
+      });
+      persist();
+      renderPersonnel();
+      closeModal('modal-person-add');
+      e.target.reset();
+      toast('人员信息已添加至 Outlook 推送清单');
+    }
+
+    function deleteViewer(empId) {
+      state.viewers = state.viewers.filter(v => v.empId !== empId);
+      persist();
+      renderPersonnel();
+      toast('已移除该查阅人员');
+    }
+
+    function openOutlookDispatchModal() {
+      if (role === 'viewer') return;
+      const recipients = [...state.admins, ...state.viewers];
+      document.getElementById('outlook-to-list').textContent = recipients.map(r => `${r.name} <${r.email}>`).join('; ');
+      document.getElementById('outlook-mail-subject').value = `[PU9 FA早会战报] ${state.activeDate} 产线KPI与异常处理汇总`;
+
+      const critWOs = state.workOrders.filter(w => w.openDays >= 7).map(w => `${w.line}(${w.wo}: ${w.openDays}天)`).join('、') || '无';
+      const lowOp = state.lines.filter(l => (l.actOp / l.reqOp) * 100 < 90).map(l => `${l.line}(${((l.actOp / l.reqOp) * 100).toFixed(1)}%)`).join('、') || '全部达标';
+      const noKapa = state.lines.filter(l => !l.kapaDone).map(l => `${l.line}-${l.leader}`).join('、') || '全部执行';
+
+      document.getElementById('outlook-body-preview').innerHTML = `
+        <p class="font-bold text-slate-900">PU9 FA 智慧会议管理平台 · 每日早会摘要 (${state.activeDate})</p>
+        <p>1. <strong>超期工单 (≥7天红牌):</strong> ${critWOs}</p>
+        <p>2. <strong>OP出勤率 (&lt;90%预警):</strong> ${lowOp}</p>
+        <p>3. <strong>KAPA TEST 未执行组长:</strong> ${noKapa}</p>
+        <p>4. <strong>AOCS/COS 外观不良记录数:</strong> ${state.cosRecords.length} 条</p>
+      `;
+      openModal('modal-outlook');
+    }
+
+    function triggerMailto() {
+      const emails = [...state.admins, ...state.viewers].map(r => r.email).join(';');
+      const subject = encodeURIComponent(document.getElementById('outlook-mail-subject').value);
+      const body = encodeURIComponent(document.getElementById('outlook-body-preview').innerText);
+      window.location.href = `mailto:${emails}?subject=${subject}&body=${body}`;
+    }
+
+    // ==================== 11. MODAL & TOAST HELPERS ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+    function toast(msg) {
+      const box = document.getElementById('toast-box');
+      const item = document.createElement('div');
+      item.className = 'px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg transition-opacity duration-300';
+      item.textContent = msg;
+      box.appendChild(item);
+      setTimeout(() => { item.style.opacity = '0'; setTimeout(() => item.remove(), 300); }, 2800);
+    }
+
+    // ==================== 12. BOOTSTRAP ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderLogo();
+      renderSnapshots();
+      renderBoard();
+      renderPersonnel();
+    });
+  </script>
+</body>
+</html>
